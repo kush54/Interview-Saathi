@@ -1,6 +1,7 @@
 import React from "react";
 
 const DetectionOverlay = ({ data }) => (
+
   <div>
     {data.length === 0 ? (
       <p className="font-bold min-h-[24px] text-red-600">
@@ -31,3 +32,4 @@ const DetectionOverlay = ({ data }) => (
 );
 
 export default DetectionOverlay;
+
