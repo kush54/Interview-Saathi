@@ -38,69 +38,160 @@ function AddNewInterview() {
   const router = useRouter();
   const { user } = useUser();
 
-  const onSubmit = async (e) => {
-    setLoading(true);
-    e.preventDefault();
+  // const onSubmit = async (e) => {
+  //   setLoading(true);
+  //   e.preventDefault();
+  //   console.log(jobPosition, jobDesc, jobExperience, interviewRound);
+
+  //   const InputPrompt = `Generate ${process.env.NEXT_PUBLIC_INTERVIEW_QUESTION_COUNT} highly relevant and well-structured interview questions along with precise, accurate answers.
+
+  //  Context:
+  //  - **Job Position:** ${jobPosition}
+  //  - **Interview Round:** ${interviewRound}
+  //  - **Job Description:** ${jobDesc}
+  //  - **Years of Experience Required:** ${jobExperience}
+
+  //  Guidelines:
+  //  - Ensure questions **align with the job position and experience level**.
+  //  - Questions should cover **both theoretical and practical aspects**, emphasizing problem-solving skills where applicable.
+  //  - Answers should be **concise, to the point, and technically accurate**, providing the **best possible response an interviewer expects**.
+  //  - Structure the response strictly in JSON format with the following fields:
+
+  //     [
+  //      {
+  //        "question": "<interview question>",
+  //        "answer": "<ideal response>"
+  //      }
+  //    ]
+
+  //  Do not include any explanations outside of the JSON structure. Focus on **high-quality, role-specific** questions and answers.`;
+
+  //   const result = await chatSession.sendMessage(InputPrompt);
+  //   const MockJsonResp = result.response
+  //     .text()
+  //     .replace("```json", "")
+  //     .replace("```", "");
+  //   console.log(MockJsonResp,"MockJsonResp");
+  //   console.log(JSON.parse(MockJsonResp));
+  //   setJsonResponse(MockJsonResp);
+
+  //   if (MockJsonResp) {
+  //     const resp = await db
+  //       .insert(MockInterview)
+  //       .values({
+  //         mockId: uuidv4(),
+  //         jsonMockResp: MockJsonResp,
+  //         interviewRound: interviewRound,
+  //         jobPosition: jobPosition,
+  //         interviewRound: interviewRound,
+  //         jobDesc: jobDesc,
+  //         jobExperience: jobExperience,
+  //         createdBy: user?.primaryEmailAddress?.emailAddress,
+  //         createdAt: moment().format("DD-MM-yyyy"),
+  //       })
+  //       .returning({ mockId: MockInterview.mockId });
+
+  //     console.log("Inserted ID:", resp);
+  //     if (resp) {
+  //       setOpenDailog(false);
+  //       router.push("/dashboard/interview/" + resp[0]?.mockId);
+  //     }
+  //   } else {
+  //     console.log("ERROR");
+  //   }
+  //   setLoading(false);
+  // };
+
+
+
+
+
+const onSubmit = async (e) => {
+  e.preventDefault();
+  setLoading(true);
+
+  try {
     console.log(jobPosition, jobDesc, jobExperience, interviewRound);
 
     const InputPrompt = `Generate ${process.env.NEXT_PUBLIC_INTERVIEW_QUESTION_COUNT} highly relevant and well-structured interview questions along with precise, accurate answers.
 
-   Context:
-   - **Job Position:** ${jobPosition}
-   - **Interview Round:** ${interviewRound}
-   - **Job Description:** ${jobDesc}
-   - **Years of Experience Required:** ${jobExperience}
+    Context:
+    - **Job Position:** ${jobPosition}
+    - **Interview Round:** ${interviewRound}
+    - **Job Description:** ${jobDesc}
+    - **Years of Experience Required:** ${jobExperience}
 
-   Guidelines:
-   - Ensure questions **align with the job position and experience level**.
-   - Questions should cover **both theoretical and practical aspects**, emphasizing problem-solving skills where applicable.
-   - Answers should be **concise, to the point, and technically accurate**, providing the **best possible response an interviewer expects**.
-   - Structure the response strictly in JSON format with the following fields:
+    Guidelines:
+    - Ensure questions **align with the job position and experience level**.
+    - Questions should cover **both theoretical and practical aspects**, emphasizing problem-solving skills where applicable.
+    - Answers should be **concise, to the point, and technically accurate**, providing the **best possible response an interviewer expects**.
+    - Structure the response strictly in JSON format with the following fields:
 
       [
-       {
-         "question": "<interview question>",
-         "answer": "<ideal response>"
-       }
-     ]
+        {
+          "question": "<interview question>",
+          "answer": "<ideal response>"
+        }
+      ]
 
-   Do not include any explanations outside of the JSON structure. Focus on **high-quality, role-specific** questions and answers.`;
+    Do not include any explanations outside of the JSON structure. Focus on **high-quality, role-specific** questions and answers.`;
 
+    // Call Gemini
     const result = await chatSession.sendMessage(InputPrompt);
-    const MockJsonResp = result.response
-      .text()
-      .replace("```json", "")
-      .replace("```", "");
-    console.log(MockJsonResp);
-    console.log(JSON.parse(MockJsonResp));
-    setJsonResponse(MockJsonResp);
 
-    if (MockJsonResp) {
-      const resp = await db
-        .insert(MockInterview)
-        .values({
-          mockId: uuidv4(),
-          jsonMockResp: MockJsonResp,
-          interviewRound: interviewRound,
-          jobPosition: jobPosition,
-          interviewRound: interviewRound,
-          jobDesc: jobDesc,
-          jobExperience: jobExperience,
-          createdBy: user?.primaryEmailAddress?.emailAddress,
-          createdAt: moment().format("DD-MM-yyyy"),
-        })
-        .returning({ mockId: MockInterview.mockId });
+    // Clean and parse response
+    const rawResponse = await result.response.text();
+    const cleanedResponse = rawResponse
+      .replace(/```json/g, "")
+      .replace(/```/g, "")
+      .trim();
 
-      console.log("Inserted ID:", resp);
-      if (resp) {
-        setOpenDailog(false);
-        router.push("/dashboard/interview/" + resp[0]?.mockId);
-      }
-    } else {
-      console.log("ERROR");
+    let parsedJson;
+    try {
+      parsedJson = JSON.parse(cleanedResponse);
+    } catch (err) {
+      console.error("❌ JSON parsing failed:", err, "\nRaw Response:", cleanedResponse);
+      setLoading(false);
+      return;
     }
+
+    console.log("✅ Parsed JSON:", parsedJson);
+    setJsonResponse(parsedJson);
+
+    // Save to DB
+    const resp = await db
+      .insert(MockInterview)
+      .values({
+        mockId: uuidv4(),
+        jsonMockResp: JSON.stringify(parsedJson), // store clean JSON
+        interviewRound,
+        jobPosition,
+        jobDesc,
+        jobExperience,
+        createdBy: user?.primaryEmailAddress?.emailAddress,
+        createdAt: moment().format("DD-MM-yyyy"),
+      })
+      .returning({ mockId: MockInterview.mockId });
+
+    console.log("Inserted ID:", resp);
+
+    if (resp?.[0]?.mockId) {
+      setOpenDailog(false);
+      router.push("/dashboard/interview/" + resp[0].mockId);
+    }
+  } catch (error) {
+    console.error("❌ Error in onSubmit:", error);
+  } finally {
     setLoading(false);
-  };
+  }
+};
+
+
+
+
+
+
+
 
   return (
     <div>
